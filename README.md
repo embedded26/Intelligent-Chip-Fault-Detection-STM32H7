@@ -1,18 +1,21 @@
 # Intelligent Chip Fault Detection on STM32H7
 
-Real-time visual detection of chip and package defects using a **YOLOv11** object-detection model deployed on the **STM32H747I-DISCO** board.
+> [!IMPORTANT]
+> **Status: design outline.** This repository contains only this README. No source code, dataset, trained model, firmware or test results are published here yet, so nothing below can be built or run from this repository. The text describes the intended design.
 
-Developed as part of M.Tech research at VIT, in collaboration with an industry partner, to bring AI-based inspection into automotive and industrial embedded systems.
+A design for visual detection of chip and package defects using a **YOLOv11** object-detection model on the **STM32H747I-DISCO** board.
+
+The topic comes from M.Tech research at VIT, in collaboration with an industry partner, on bringing AI-based inspection into automotive and industrial embedded systems.
 
 ## Overview
 
-Manual visual inspection of chips is slow and inconsistent. This project trains a lightweight YOLOv11 detector on images of good and faulty chips, then quantizes and deploys it on a dual-core Cortex-M7/M4 microcontroller so that inspection runs at the edge without a PC or GPU.
+Manual visual inspection of chips is slow and inconsistent. The plan is to train a lightweight YOLOv11 detector on images of good and faulty chips, then quantize it for a dual-core Cortex-M7/M4 microcontroller so that inspection can run at the edge without a PC or GPU. Whether the model fits the memory and speed limits of this chip has not been shown yet.
 
 ```
 Camera ──▶ Frame capture (DCMI) ──▶ Pre-processing ──▶ YOLOv11 (int8) ──▶ Post-processing (NMS) ──▶ LCD overlay + UART log
 ```
 
-## Hardware
+## Target hardware
 
 | Item | Details |
 |---|---|
@@ -21,13 +24,15 @@ Camera ──▶ Frame capture (DCMI) ──▶ Pre-processing ──▶ YOLOv11
 | Display | On-board 4" LCD for bounding-box overlay |
 | Debug | ST-LINK, UART logging |
 
-## Software stack
+## Planned software stack
 
 - **Training:** Python, Ultralytics YOLOv11, custom labelled dataset
 - **Model conversion:** ONNX → int8 quantization → STM32Cube.AI (X-CUBE-AI)
 - **Firmware:** Embedded C, STM32CubeIDE, HAL drivers for DCMI, LTDC and UART
 
-## Repository structure
+## Planned repository structure
+
+None of these folders exist yet.
 
 ```
 ├── dataset/        # dataset description and label format (images not included)
@@ -37,20 +42,17 @@ Camera ──▶ Frame capture (DCMI) ──▶ Pre-processing ──▶ YOLOv11
 └── docs/           # block diagram and test notes
 ```
 
-## Getting started
+## What is needed first
 
-1. **Train** – run the scripts in `training/` to train and export the model to ONNX.
-2. **Quantize and convert** – import the ONNX model into STM32Cube.AI and generate the C code.
-3. **Build and flash** – open `firmware/` in STM32CubeIDE, build and flash via ST-LINK.
-4. **Run** – point the camera at the chip; detections are drawn on the LCD and logged over UART.
+1. A labelled dataset, or a description of one that others can obtain.
+2. A trained model with accuracy measured on held-out images.
+3. A memory and latency budget for the STM32H747, then measurements on the board.
 
-## Fault classes
+Setup instructions will be added with the source.
 
-Examples: missing pins, bent pins, surface scratches, cracks, misalignment. The class list is defined in `training/` and can be extended.
+## Intended fault classes
 
-## Status
-
-Active development. Next steps include improving accuracy on small defects and measuring latency and memory use on target.
+Examples: missing pins, bent pins, surface scratches, cracks, misalignment.
 
 ## Author
 
