@@ -1,0 +1,6 @@
+tensorflow-cpu==2.22.1
+keras==3.16.0
+numpy==2.3.5
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
+wrapt==1.17.3

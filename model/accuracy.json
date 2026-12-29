@@ -1,0 +1,33 @@
+{
+ "val": {
+  "good": 373,
+  "good reported": 17,
+  "faulty": 34,
+  "faulty reported": 28,
+  "auc": 0.965,
+  "map50": 0.235,
+  "map30": 0.387,
+  "ap50": {
+   "bent": 0.252,
+   "melt": 0.12,
+   "scratch": 0.133,
+   "missing": 0.436
+  }
+ },
+ "test": {
+  "good": 1204,
+  "good reported": 61,
+  "faulty": 120,
+  "faulty reported": 92,
+  "auc": 0.925,
+  "map50": 0.205,
+  "map30": 0.338,
+  "ap50": {
+   "bent": 0.392,
+   "melt": 0.134,
+   "scratch": 0.13,
+   "missing": 0.165
+  }
+ },
+ "confidence": 0.28999999165534973
+}

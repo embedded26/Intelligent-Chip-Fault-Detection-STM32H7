@@ -1,6 +1,6 @@
 # Dataset layout
 
-No images are published here. This page says how a dataset must look, and `tools/check_dataset.py` checks it.
+The network in [`model/`](../model/README.md) is trained on public photographs of circuit boards. This page says how your own dataset of chip images must look, and `tools/check_dataset.py` checks it.
 
 ```
 my-dataset/
