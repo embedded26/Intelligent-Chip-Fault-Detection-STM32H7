@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- The C tests also run on an emulated STM32H747I-DISCO, from the chip's own flash and memory.
 - C library for the steps around the network: image preparation, evaluation of the network output, log
   text. No heap, about 3 KB of code on a Cortex-M7.
 - Tests on a PC with memory checks, on an emulated Cortex-M7, and against an independent version in Python.
