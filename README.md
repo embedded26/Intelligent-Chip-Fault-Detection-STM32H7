@@ -16,27 +16,34 @@ Camera ──▶ Preparation ──▶ YOLO11, 8 bit ──▶ Evaluation ──
 
 | Part | State |
 |---|---|
-| Image preparation: RGB565 frame to network input, scaled without distortion | Ready, tested on a PC and on an emulated Cortex-M7 |
+| Image preparation: RGB565 frame to network input, scaled without distortion | Ready, tested on a PC and on an emulated STM32H747 |
 | Evaluation: network output to faults with position, class and score | Ready, tested the same way |
 | Log text for the serial port | Ready |
 | Dataset layout and checker | Ready |
 | Dataset with labelled images | Missing |
 | Trained and converted network | Missing. [First estimate](docs/model-interface.md#does-yolo11-fit-this-chip) of memory and speed |
 | Firmware with camera, display and UART | Missing |
-| Run on the board | Not done |
+| Run on a real board | Not done |
 
 ## Build and test
 
 On Ubuntu 24.04:
 
 ```
-sudo apt install gcc make python3 cppcheck gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+sudo apt install gcc make python3 cppcheck gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm \
+    curl python3-venv
 git clone https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7.git
 cd Intelligent-Chip-Fault-Detection-STM32H7
 make test          # on the PC, with memory checks
-make test-target   # the same C tests on an emulated Cortex-M7
+make test-board    # the same C tests on an emulated STM32H747I-DISCO
+make test-target   # the same C tests on a second emulator, with another Cortex-M7 chip
 make lib           # build/libcfd.a for the STM32H7
 ```
+
+`make test-board` downloads [Renode](https://renode.io) to `.renode` on its first use. It runs the tests from the flash of
+the STM32H747, with data in its 512 KB of AXI SRAM and the stack in its fast memory, and reads the result from USART1.
+This shows that the library works with the chip's processor, memory map and serial port. It does **not** show speed: the
+emulator has no caches, no real memory timing and no exact cycle count.
 
 The tests cover normal cases, wrong arguments, random network outputs, and a comparison with an independent version of the same steps in Python.
 
@@ -65,9 +72,9 @@ The functions return a negative value for a wrong argument or a buffer that is t
 ```
 include/cfd/   public header
 src/           library in C11, no heap, no dependencies
-tests/         tests for the PC, the emulated Cortex-M7 and the dataset checker
+tests/         tests for the PC, the emulated chip and the dataset checker
 dataset/       class list and required layout, no images
-tools/         check_dataset.py
+tools/         check_dataset.py, emulator download
 docs/          network interface, memory and speed estimate
 ```
 
