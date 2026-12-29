@@ -1,0 +1,5 @@
+missing_pin
+bent_pin
+scratch
+crack
+misalignment

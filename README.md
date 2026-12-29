@@ -1,59 +1,89 @@
 # Intelligent Chip Fault Detection on STM32H7
 
-> [!IMPORTANT]
-> **Status: design outline.** This repository contains only this README. No source code, dataset, trained model, firmware or test results are published here yet, so nothing below can be built or run from this repository. The text describes the intended design.
+[![CI](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml/badge.svg)](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml)
 
-A design for visual detection of chip and package defects using a **YOLOv11** object-detection model on the **STM32H747I-DISCO** board.
+Finds faults on chip packages, such as missing or bent pins, scratches and cracks, with a camera and a small neural network on an **STM32H747I-DISCO** board.
+
+> [!IMPORTANT]
+> **This is a part of the system, not a finished inspection device.** The C library around the network and the dataset checker work and are tested. There is no dataset, no trained network, no camera and display firmware, and no measured accuracy here yet.
+
+```
+Camera ──▶ Preparation ──▶ YOLO11, 8 bit ──▶ Evaluation ──▶ Display and log
+ open       ready            open              ready          log text ready
+```
+
+## Status
+
+| Part | State |
+|---|---|
+| Image preparation: RGB565 frame to network input, scaled without distortion | Ready, tested on a PC and on an emulated Cortex-M7 |
+| Evaluation: network output to faults with position, class and score | Ready, tested the same way |
+| Log text for the serial port | Ready |
+| Dataset layout and checker | Ready |
+| Dataset with labelled images | Missing |
+| Trained and converted network | Missing. [First estimate](docs/model-interface.md#does-yolo11-fit-this-chip) of memory and speed |
+| Firmware with camera, display and UART | Missing |
+| Run on the board | Not done |
+
+## Build and test
+
+On Ubuntu 24.04:
+
+```
+sudo apt install gcc make python3 cppcheck gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+git clone https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7.git
+cd Intelligent-Chip-Fault-Detection-STM32H7
+make test          # on the PC, with memory checks
+make test-target   # the same C tests on an emulated Cortex-M7
+make lib           # build/libcfd.a for the STM32H7
+```
+
+The tests cover normal cases, wrong arguments, random network outputs, and a comparison with an independent version of the same steps in Python.
+
+## Use the library
+
+```c
+#include "cfd/cfd.h"
+
+cfd_letterbox_t box;
+cfd_fault_t faults[16];
+char line[64];
+
+cfd_letterbox_init(&box, 640, 480, 256, 256);
+cfd_preprocess_rgb565(frame, 640, &box, input_quant, input, sizeof(input));
+/* run the network here */
+int32_t count = cfd_postprocess(&output, &box, (cfd_limits_t){0.5f, 0.45f}, faults, 16);
+for (int32_t i = 0; i < count; i++) {
+	cfd_format_fault(&faults[i], line, sizeof(line)); /* crack 87% at 120,64 size 32x18 */
+}
+```
+
+The functions return a negative value for a wrong argument or a buffer that is too small. [`include/cfd/cfd.h`](include/cfd/cfd.h) describes each one, [docs/model-interface.md](docs/model-interface.md) describes the tensors.
+
+## Structure
+
+```
+include/cfd/   public header
+src/           library in C11, no heap, no dependencies
+tests/         tests for the PC, the emulated Cortex-M7 and the dataset checker
+dataset/       class list and required layout, no images
+tools/         check_dataset.py
+docs/          network interface, memory and speed estimate
+```
+
+## Next steps
+
+1. Collect and label images. `tools/check_dataset.py` checks them.
+2. Train YOLO11n and measure the accuracy on chips that were not used for training.
+3. Convert it with ST Edge AI, then measure memory and time on the board.
+4. Write the firmware for camera, display and serial port.
+
+## Background
 
 The topic comes from M.Tech research at VIT, in collaboration with an industry partner, on bringing AI-based inspection into automotive and industrial embedded systems.
 
-## Overview
+## Licence
 
-Manual visual inspection of chips is slow and inconsistent. The plan is to train a lightweight YOLOv11 detector on images of good and faulty chips, then quantize it for a dual-core Cortex-M7/M4 microcontroller so that inspection can run at the edge without a PC or GPU. Whether the model fits the memory and speed limits of this chip has not been shown yet.
-
-```
-Camera ──▶ Frame capture (DCMI) ──▶ Pre-processing ──▶ YOLOv11 (int8) ──▶ Post-processing (NMS) ──▶ LCD overlay + UART log
-```
-
-## Target hardware
-
-| Item | Details |
-|---|---|
-| Board | STM32H747I-DISCO (Cortex-M7 @ 480 MHz + Cortex-M4) |
-| Camera | Camera module on the DCMI interface |
-| Display | On-board 4" LCD for bounding-box overlay |
-| Debug | ST-LINK, UART logging |
-
-## Planned software stack
-
-- **Training:** Python, Ultralytics YOLOv11, custom labelled dataset
-- **Model conversion:** ONNX → int8 quantization → STM32Cube.AI (X-CUBE-AI)
-- **Firmware:** Embedded C, STM32CubeIDE, HAL drivers for DCMI, LTDC and UART
-
-## Planned repository structure
-
-None of these folders exist yet.
-
-```
-├── dataset/        # dataset description and label format (images not included)
-├── training/       # training and export scripts
-├── model/          # exported and quantized model files
-├── firmware/       # STM32CubeIDE project
-└── docs/           # block diagram and test notes
-```
-
-## What is needed first
-
-1. A labelled dataset, or a description of one that others can obtain.
-2. A trained model with accuracy measured on held-out images.
-3. A memory and latency budget for the STM32H747, then measurements on the board.
-
-Setup instructions will be added with the source.
-
-## Intended fault classes
-
-Examples: missing pins, bent pins, surface scratches, cracks, misalignment.
-
-## Author
+[MIT](LICENSE). Ultralytics YOLO11, which is planned for training, is under AGPL-3.0 or a commercial licence. It is not part of this repository.
 
 **Daksh Patel** · [LinkedIn](https://www.linkedin.com/in/daksh-patel-55b688180/)
