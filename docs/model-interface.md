@@ -2,18 +2,21 @@
 
 ## Input
 
-`[height][width][3]`, 8-bit signed, RGB. The frame keeps its proportions, and grey (114) fills the rest. This is the preparation that YOLO uses in training. `cfd_preprocess_rgb565()` takes the scale and zero point of the input for pixel values from 0 to 1.
+`[height][width][3]`, 8-bit signed, RGB. The frame keeps its proportions, and grey (114) fills the rest. `cfd_preprocess_rgb565()` takes the scale and zero point of the input for pixel values from 0 to 1.
 
 ## Output
 
 | Tensor | Shape | Content |
 |---|---|---|
-| Boxes | `[4][anchors]` | Centre x, centre y, width, height in input pixels |
-| Scores | `[5][anchors]` | One probability per class, from 0 to 1 |
+| Boxes | `[4][cells]` | Centre x, centre y, width, height in input pixels |
+| Scores | `[classes][cells]` | One probability per class, from 0 to 1 |
 
-**Boxes and scores must be two tensors.** The usual export gives one tensor `[9][anchors]`. When it is reduced to 8 bits, all values share one scale. Box values reach 320, so one step is about 1.25. Every score from 0 to 1 then becomes 0 or 1 and the network appears to find nothing. The fix is to cut the graph before the last concatenation and to export both parts.
+**Boxes and scores must be two tensors.** In one tensor with 8 bits, all values share one scale. Box values reach 320,
+so one step is about 1.25. Every score from 0 to 1 then becomes 0 or 1 and the network appears to find nothing.
 
-The number of anchors for a square input of side `s` is `(s/8)² + (s/16)² + (s/32)²`. That is 1344 for 256 and 2100 for 320.
+The network in `model/` has 1200 cells, 40 × 30 with 8 pixels each, and 4 classes. The library works with any network
+of this form. For a YOLO network, cut the graph before the last concatenation and export both parts. A square input of
+side `s` gives `(s/8)² + (s/16)² + (s/32)²` cells.
 
 ## Limits of the library
 
@@ -21,15 +24,26 @@ The number of anchors for a square input of side `s` is `(s/8)² + (s/16)² + (s
 - The best 128 boxes above the confidence limit take part in the overlap check. When there are more, the weakest are dropped.
 - `cfd_postprocess()` needs about 4 KB of stack. Nothing uses the heap.
 
-## Does YOLO11 fit this chip?
+## Memory on the chip
 
-Not shown yet. These figures say what to expect:
+Measured with the program in `app/` on the emulated STM32H747:
 
-| Resource | STM32H747I-DISCO | YOLO11n |
+| Memory | Size | Used |
 |---|---|---|
-| Weights | 2 MB internal flash, 128 MB external QSPI flash | About 2.6 million parameters, so about 2.6 MB in 8 bits. They must be in the external flash |
-| Input image, 256 × 256 | 1 MB internal RAM, 32 MB external SDRAM | 192 KB |
-| Input image, 320 × 320 | as above | 300 KB |
-| Work, 256 × 256 | One Cortex-M7 at up to 480 MHz | About 0.5 billion multiplications, from the published 6.5 billion operations at 640 × 640. At one per clock cycle that is about one second, and external memory makes it slower |
+| Flash, bank 1 | 1 MB | 853 KB: the network 422, two test pictures 312, program 119 |
+| AXI SRAM, for the layers | 512 KB | 461 KB |
+| SRAM of domain D2, for the whole run | 288 KB | 37 KB |
+| DTCM | 128 KB | 3 KB of variables, the rest is for heap and stack |
 
-The parameter and operation counts are from the [Ultralytics model page](https://docs.ultralytics.com/models/yolo11/). Real numbers must come from ST's analysis tool and from the board. If one second per chip is too slow, a smaller network or a chip with an accelerator, such as the STM32N6, is the next option.
+The built-in planner of TensorFlow Lite Micro leaves gaps and would need more than the chip has.
+`training/plan_memory.py` finds a plan without gaps and stores it in the network file.
+
+One picture takes about 92 million multiplications. The time for it must be measured on a board, because the emulator
+does not model caches and memory delays.
+
+### Why not YOLO11
+
+YOLO11n has about 2.6 million parameters and needs external flash and RAM. Its published 6.5 billion operations at
+640 × 640 are about 0.5 billion multiplications at 256 × 256, five times as many as here. It is also under AGPL-3.0 or a
+commercial licence. The parameter and operation counts are from the
+[Ultralytics model page](https://docs.ultralytics.com/models/yolo11/).

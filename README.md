@@ -2,14 +2,16 @@
 
 [![CI](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml/badge.svg)](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml)
 
-Finds faults on chip packages, such as missing or bent pins, scratches and cracks, with a camera and a small neural network on an **STM32H747I-DISCO** board.
+Finds faults such as bent pins, scratches and missing parts with a small neural network that runs entirely inside the **STM32H747** of an STM32H747I-DISCO board.
 
 > [!IMPORTANT]
-> **This is a part of the system, not a finished inspection device.** The C library around the network and the dataset checker work and are tested. There is no dataset, no trained network, no camera and display firmware, and no measured accuracy here yet.
+> **This is not a finished inspection device.** The network is trained on public photographs of circuit boards, not of
+> chip packages. It reports 92 of 120 faulty boards and, by mistake, 61 of 1,204 good ones. The program has run on an
+> emulated STM32H747, not on a real one. The camera and display firmware is missing.
 
 ```
-Camera ──▶ Preparation ──▶ YOLO11, 8 bit ──▶ Evaluation ──▶ Display and log
- open       ready            open              ready          log text ready
+Camera ──▶ Preparation ──▶ Network, 8 bit ──▶ Evaluation ──▶ Display and log
+ open       ready           ready              ready          log text ready
 ```
 
 ## Status
@@ -20,9 +22,10 @@ Camera ──▶ Preparation ──▶ YOLO11, 8 bit ──▶ Evaluation ──
 | Evaluation: network output to faults with position, class and score | Ready, tested the same way |
 | Log text for the serial port | Ready |
 | Dataset layout and checker | Ready |
-| Dataset with labelled images | Missing |
-| Trained and converted network | Missing. [First estimate](docs/model-interface.md#does-yolo11-fit-this-chip) of memory and speed |
-| Firmware with camera, display and UART | Missing |
+| Network, trained on the public dataset VisA | Ready. [Measured accuracy and limits](model/README.md) |
+| Program for the chip, from RGB565 picture to list of faults | Ready, tested on an emulated STM32H747 |
+| Labelled images of chip packages | Missing |
+| Drivers for camera and display | Missing |
 | Run on a real board | Not done |
 
 ## Build and test
@@ -30,12 +33,13 @@ Camera ──▶ Preparation ──▶ YOLO11, 8 bit ──▶ Evaluation ──
 On Ubuntu 24.04:
 
 ```
-sudo apt install gcc make python3 cppcheck gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm \
-    curl python3-venv
+sudo apt install gcc make python3 cppcheck gcc-arm-none-eabi libnewlib-arm-none-eabi \
+    libstdc++-arm-none-eabi-newlib qemu-system-arm curl python3-venv
 git clone https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7.git
 cd Intelligent-Chip-Fault-Detection-STM32H7
 make test          # on the PC, with memory checks
 make test-board    # the same C tests on an emulated STM32H747I-DISCO
+make test-network  # the trained network on the emulated STM32H747I-DISCO
 make test-target   # the same C tests on a second emulator, with another Cortex-M7 chip
 make lib           # build/libcfd.a for the STM32H7
 ```
@@ -45,7 +49,20 @@ the STM32H747, with data in its 512 KB of AXI SRAM and the stack in its fast mem
 This shows that the library works with the chip's processor, memory map and serial port. It does **not** show speed: the
 emulator has no caches, no real memory timing and no exact cycle count.
 
-The tests cover normal cases, wrong arguments, random network outputs, and a comparison with an independent version of the same steps in Python.
+`make test-network` builds [TensorFlow Lite Micro](https://github.com/tensorflow/tflite-micro) with Arm's CMSIS-NN once
+and then runs the whole program on two pictures. Every byte that the network returns must be the same as on a PC, and so
+must the list of faults:
+
+```
+memory 498152 bytes
+faulty fault missing 99% at 189,78 size 72x71
+faulty fault missing 30% at 217,93 size 46x53
+good faults 0
+```
+
+A second run changes one bit of the network in the flash. The program must notice it and refuse to work.
+
+The tests of the library cover normal cases, wrong arguments, random network outputs, and a comparison with an independent version of the same steps in Python.
 
 ## Use the library
 
@@ -72,18 +89,21 @@ The functions return a negative value for a wrong argument or a buffer that is t
 ```
 include/cfd/   public header
 src/           library in C11, no heap, no dependencies
+app/           program for the chip: picture, network, list of faults
+model/         the network, its measured accuracy, two test pictures
+training/      training, conversion to 8 bits, measurement
 tests/         tests for the PC, the emulated chip and the dataset checker
-dataset/       class list and required layout, no images
-tools/         check_dataset.py, emulator download
-docs/          network interface, memory and speed estimate
+dataset/       class list and layout for your own chip images
+tools/         check_dataset.py, download of the emulator, build of TensorFlow Lite Micro
+docs/          network interface, memory use
 ```
 
 ## Next steps
 
-1. Collect and label images. `tools/check_dataset.py` checks them.
-2. Train YOLO11n and measure the accuracy on chips that were not used for training.
-3. Convert it with ST Edge AI, then measure memory and time on the board.
-4. Write the firmware for camera, display and serial port.
+1. Collect and label images of chip packages. `tools/check_dataset.py` checks them.
+2. Train on them, and measure the accuracy on chips that were not used for training.
+3. Write the drivers for camera and display.
+4. Measure time and accuracy on a real board.
 
 ## Background
 
@@ -91,6 +111,7 @@ The topic comes from M.Tech research at VIT, in collaboration with an industry p
 
 ## Licence
 
-[MIT](LICENSE). Ultralytics YOLO11, which is planned for training, is under AGPL-3.0 or a commercial licence. It is not part of this repository.
+[MIT](LICENSE) for the code. The network and the pictures in `model/` are derived from VisA by Amazon, which is under
+[CC BY 4.0](model/README.md#source-of-the-data).
 
 **Daksh Patel** · [LinkedIn](https://www.linkedin.com/in/daksh-patel-55b688180/)

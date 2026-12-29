@@ -1,0 +1,8 @@
+faulty input d65ee06f
+faulty boxes 5325c520 scores 5fd4fa86
+faulty fault missing 99% at 189,78 size 72x71
+faulty fault missing 30% at 217,93 size 46x53
+faulty faults 2
+good input 6294f5b9
+good boxes e49c43b1 scores 86f9bb5c
+good faults 0
