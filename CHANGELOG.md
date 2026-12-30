@@ -16,7 +16,7 @@
 - Dataset layout, class list and a checker that finds label errors and chips that are in more than one part.
 - Description of the network interface and of the memory use.
 - Automatic checks, licence, security contact.
-- A release workflow that builds and signs everything for a tag and leaves a draft, which a person reads and publishes. It can be rehearsed.
+- A release workflow that builds and signs everything for a version and leaves a draft, which a person reads and publishes. It can be rehearsed.
 - CodeQL and a check of new dependencies on every pull request.
 - Issue forms, also for results on real hardware, and release notes in `docs/releases/`.
 
