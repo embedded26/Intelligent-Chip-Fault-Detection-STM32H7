@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 - 2026-12-30
 
 ### Added
 - A network that finds missing and bent pins, scratches, cracks and molten spots. It is trained on real faults on circuit
