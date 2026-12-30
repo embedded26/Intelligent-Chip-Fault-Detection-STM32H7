@@ -1,33 +1,114 @@
 {
- "val": {
+ "val boards": {
   "good": 373,
-  "good reported": 17,
+  "good reported": 16,
   "faulty": 34,
-  "faulty reported": 28,
-  "auc": 0.965,
-  "map50": 0.235,
-  "map30": 0.387,
+  "faulty reported": 27,
+  "auc": 0.953,
+  "map50": 0.219,
+  "map30": 0.428,
   "ap50": {
-   "bent": 0.252,
-   "melt": 0.12,
-   "scratch": 0.133,
-   "missing": 0.436
+   "bent": 0.215,
+   "melt": 0.074,
+   "scratch": 0.206,
+   "missing": 0.382
   }
  },
- "test": {
+ "val chips": {
+  "good": 264,
+  "good reported": 13,
+  "faulty": 264,
+  "faulty reported": 126,
+  "auc": 0.778,
+  "map50": 0.203,
+  "map30": 0.439,
+  "ap50": {
+   "bent": 0.088,
+   "scratch": 0.251,
+   "missing": 0.289,
+   "crack": 0.185
+  },
+  "reported by kind": {
+   "bent": [
+    20,
+    40
+   ],
+   "scratch": [
+    47,
+    116
+   ],
+   "missing": [
+    20,
+    29
+   ],
+   "crack": [
+    39,
+    79
+   ]
+  }
+ },
+ "test boards": {
   "good": 1204,
-  "good reported": 61,
+  "good reported": 77,
   "faulty": 120,
-  "faulty reported": 92,
-  "auc": 0.925,
-  "map50": 0.205,
-  "map30": 0.338,
+  "faulty reported": 87,
+  "auc": 0.911,
+  "map50": 0.195,
+  "map30": 0.329,
   "ap50": {
-   "bent": 0.392,
-   "melt": 0.134,
-   "scratch": 0.13,
-   "missing": 0.165
+   "bent": 0.401,
+   "melt": 0.081,
+   "scratch": 0.135,
+   "missing": 0.163
   }
  },
- "confidence": 0.28999999165534973
+ "test chips": {
+  "good": 696,
+  "good reported": 88,
+  "faulty": 696,
+  "faulty reported": 328,
+  "auc": 0.776,
+  "map50": 0.213,
+  "map30": 0.354,
+  "ap50": {
+   "bent": 0.211,
+   "scratch": 0.227,
+   "missing": 0.248,
+   "crack": 0.166
+  },
+  "reported by kind": {
+   "bent": [
+    30,
+    82
+   ],
+   "scratch": [
+    135,
+    291
+   ],
+   "missing": [
+    29,
+    68
+   ],
+   "crack": [
+    134,
+    255
+   ]
+  }
+ },
+ "limits": {
+  "boards": {
+   "bent": 0.05999999865889549,
+   "melt": 0.2800000011920929,
+   "scratch": 0.25,
+   "missing": 0.18000000715255737,
+   "crack": 2.0
+  },
+  "chips": {
+   "bent": 0.30000001192092896,
+   "melt": 2.0,
+   "scratch": 0.5699999928474426,
+   "missing": 0.4399999976158142,
+   "crack": 0.550000011920929
+  }
+ }
 }

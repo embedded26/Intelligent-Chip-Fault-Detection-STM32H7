@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml/badge.svg)](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml)
 
-Finds faults such as bent pins, scratches and missing parts with a small neural network that runs entirely inside the **STM32H747** of an STM32H747I-DISCO board.
+Finds faults on chips and circuit boards, such as missing or bent pins, scratches and cracks, with a small neural network that runs entirely inside the **STM32H747** of an STM32H747I-DISCO board.
 
 > [!IMPORTANT]
-> **This is not a finished inspection device.** The network is trained on public photographs of circuit boards, not of
-> chip packages. It reports 92 of 120 faulty boards and, by mistake, 61 of 1,204 good ones. The program has run on an
-> emulated STM32H747, not on a real one. The camera and display firmware is missing.
+> **This is not a finished inspection device.** The network is trained on photographs of circuit boards with real faults
+> and of chips with generated faults. On chips it has never seen, it reports 328 of 696 pictures with a fault and, by
+> mistake, 88 of 696 without one. **It is not proven on real faulty chips.** The program has run on an emulated
+> STM32H747, not on a real one. The camera and display firmware is missing.
 
 ```
 Camera ──▶ Preparation ──▶ Network, 8 bit ──▶ Evaluation ──▶ Display and log
@@ -22,9 +23,9 @@ Camera ──▶ Preparation ──▶ Network, 8 bit ──▶ Evaluation ─�
 | Evaluation: network output to faults with position, class and score | Ready, tested the same way |
 | Log text for the serial port | Ready |
 | Dataset layout and checker | Ready |
-| Network, trained on the public dataset VisA | Ready. [Measured accuracy and limits](model/README.md) |
+| Network, trained on public photographs of boards and chips | Ready. [Measured accuracy and limits](model/README.md) |
 | Program for the chip, from RGB565 picture to list of faults | Ready, tested on an emulated STM32H747 |
-| Labelled images of chip packages | Missing |
+| Proof on real faulty chips | Not done. There are no free pictures of them, so the faults on chips are generated |
 | Drivers for camera and display | Missing |
 | Run on a real board | Not done |
 
@@ -55,8 +56,9 @@ must the list of faults:
 
 ```
 memory 498152 bytes
-faulty fault missing 99% at 189,78 size 72x71
-faulty fault missing 30% at 217,93 size 46x53
+faulty fault bent 88% at 143,23 size 38x47
+faulty fault bent 31% at 157,37 size 28x44
+faulty faults 2
 good faults 0
 ```
 
@@ -91,7 +93,7 @@ include/cfd/   public header
 src/           library in C11, no heap, no dependencies
 app/           program for the chip: picture, network, list of faults
 model/         the network, its measured accuracy, two test pictures
-training/      training, conversion to 8 bits, measurement
+training/      generated faults, training, conversion to 8 bits, measurement
 tests/         tests for the PC, the emulated chip and the dataset checker
 dataset/       class list and layout for your own chip images
 tools/         check_dataset.py, download of the emulator, build of TensorFlow Lite Micro
@@ -100,7 +102,7 @@ docs/          network interface, memory use
 
 ## Next steps
 
-1. Collect and label images of chip packages. `tools/check_dataset.py` checks them.
+1. Collect and label images of real faulty chips. `tools/check_dataset.py` checks them.
 2. Train on them, and measure the accuracy on chips that were not used for training.
 3. Write the drivers for camera and display.
 4. Measure time and accuracy on a real board.
@@ -111,7 +113,8 @@ The topic comes from M.Tech research at VIT, in collaboration with an industry p
 
 ## Licence
 
-[MIT](LICENSE) for the code. The network and the pictures in `model/` are derived from VisA by Amazon, which is under
-[CC BY 4.0](model/README.md#source-of-the-data).
+[MIT](LICENSE) for the code. The network and the pictures in `model/` are derived from VisA by
+Amazon (CC BY 4.0) and from photographs in Open Images (CC BY 2.0). [`model/README.md`](model/README.md#source-of-the-data)
+names the sources.
 
 **Daksh Patel** · [LinkedIn](https://www.linkedin.com/in/daksh-patel-55b688180/)

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Trains the network on VisA. Usage: train.py <VisA folder> <output folder> [epochs]"""
+"""Trains the network on circuit boards with real faults and on chips with generated ones.
+
+Usage: train.py <VisA folder> <chip photographs> <output folder> [epochs]
+"""
 
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -9,12 +12,15 @@ import keras
 import numpy as np
 import tensorflow as tf
 
+import chips
 import data
 import measure
 from model import CELLS, STEP, build, with_outputs
 
 SEED = 95
-BATCH, FAULTY = 16, 11        # pictures per step, and how many of them have a fault
+# Pictures per step: boards with and without a fault, then chips with and without one
+PARTS = (5, 2, 7, 2)
+BATCH = sum(PARTS)
 STEPS = 60
 
 
@@ -59,21 +65,30 @@ def loss_of(logits, raw, score, box, used, ignore):
 
 
 def main():
-    root, out = Path(sys.argv[1]), Path(sys.argv[2])
-    epochs = int(sys.argv[3]) if len(sys.argv) > 3 else 80
+    root, photos, out = (Path(argument) for argument in sys.argv[1:4])
+    epochs = int(sys.argv[4]) if len(sys.argv) > 4 else 100
     out.mkdir(parents=True, exist_ok=True)
     keras.utils.set_random_seed(SEED)
 
     train, val = data.load(root, "train"), data.load(root, "val")
     faulty, good = [p for p in train if len(p[2])], [p for p in train if not len(p[2])]
-    print(f"train {len(faulty)} faulty + {len(good)} good, val {sum(len(p[2]) > 0 for p in val)} faulty of {len(val)}")
-    val_input = [data.network_input(frame, boxes) for _, frame, boxes in val]
-    val_images = np.stack([image for image, _ in val_input]).astype(np.float32) / 127.5 - 1
+    packages, package_val = chips.load(photos, "train"), chips.fixed(chips.load(photos, "val"))
+    print(f"boards: {len(faulty)} faulty + {len(good)} good, val {len(val)}. "
+          f"Chips: {len(packages)}, val {len(package_val)} pictures")
+    checks = []
+    for name, pictures in (("boards", val), ("chips", package_val)):
+        ready = [data.network_input(frame, boxes) for _, frame, boxes in pictures]
+        checks.append((name, np.stack([image for image, _ in ready]).astype(np.float32) / 127.5 - 1,
+                       [boxes for _, boxes in ready]))
 
     def sample(seed):
         rng = np.random.default_rng((SEED, seed))
-        source = faulty if seed % BATCH < FAULTY else good
-        _, frame, boxes = source[rng.integers(len(source))]
+        part = int(np.searchsorted(np.cumsum(PARTS), seed % BATCH, side="right"))
+        if part < 2:
+            source = good if part else faulty
+            _, frame, boxes = source[rng.integers(len(source))]
+        else:
+            frame, boxes = chips.sample(packages, rng, part == 2)
         image, boxes = data.network_input(frame, boxes, data.random_change(rng))
         return (data.random_colour(image, rng).astype(np.float32) / 127.5 - 1, *targets(boxes))
 
@@ -100,12 +115,14 @@ def main():
                 kept = [v.numpy() for v in model.trainable_variables]
                 optimiser.finalize_variable_values(model.trainable_variables)      # the averaged weights
                 full = with_outputs(model)
-                boxes, scores = full.predict(val_images, batch_size=32, verbose=0)
-                found = [measure.decode(b, s) for b, s in zip(boxes, scores)]
-                result = measure.summary(found, [b for _, b in val_input])
-                print(f"epoch {epoch + 1}: loss {total / STEPS:.3f}  " + measure.text(result), flush=True)
-                if result["map50"] >= best:
-                    best = result["map50"]
+                marks = []
+                for name, images, wanted in checks:
+                    boxes, scores = full.predict(images, batch_size=32, verbose=0)
+                    result = measure.summary([measure.decode(b, s) for b, s in zip(boxes, scores)], wanted)
+                    print(f"epoch {epoch + 1}: loss {total / STEPS:.3f}  {name} " + measure.text(result), flush=True)
+                    marks.append(result["map50"] + result["auc"])
+                if sum(marks) >= best:
+                    best = sum(marks)
                     model.save(out / "best.keras")
                 for variable, value in zip(model.trainable_variables, kept):
                     variable.assign(value)
