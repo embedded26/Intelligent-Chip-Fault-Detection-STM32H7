@@ -28,10 +28,11 @@ constexpr size_t LAYERS_SIZE = 512 * 1024, LASTING_SIZE = 96 * 1024;
 alignas(16) __attribute__((section(".layers"))) uint8_t layers[LAYERS_SIZE];
 alignas(16) __attribute__((section(".lasting"))) uint8_t lasting[LASTING_SIZE];
 
-/* The network was trained on photographs of circuit boards, see model/README.md. */
+/* The network was trained on photographs of circuit boards and chips, see model/README.md. */
 const char *const LABELS[] = {NETWORK_LABELS};
 constexpr uint32_t CLASSES = sizeof(LABELS) / sizeof(LABELS[0]);
-constexpr cfd_limits_t LIMITS = {NETWORK_CONFIDENCE, 0.45f};
+constexpr float LOWEST[CLASSES] = {NETWORK_LIMITS_CHIPS};
+constexpr float OVERLAP = 0.45f;
 
 uint32_t crc32(uint32_t crc, const void *data, size_t size)
 {
@@ -58,7 +59,9 @@ bool inspect(tflite::MicroInterpreter &network, const char *name, const uint8_t 
 	TfLiteTensor *input = network.input(0);
 	const TfLiteTensor *boxes = network.output(0), *scores = network.output(1);
 	cfd_letterbox_t fit;
-	cfd_fault_t faults[8];
+	cfd_fault_t faults[32];
+	float lowest = 1.0f;
+	int32_t reported = 0;
 
 	/* Scores end at 1, so their step is the smaller one. */
 	if (scores->params.scale > boxes->params.scale) {
@@ -86,14 +89,20 @@ bool inspect(tflite::MicroInterpreter &network, const char *name, const uint8_t 
 	const cfd_network_output_t output = {boxes->data.int8, scores->data.int8,
 					     static_cast<uint32_t>(scores->dims->data[2]), CLASSES,
 					     quant_of(boxes), quant_of(scores)};
-	const int32_t count = cfd_postprocess(&output, &fit, LIMITS, faults, 8);
+	for (const float limit : LOWEST)
+		lowest = limit < lowest ? limit : lowest;
+	const int32_t count = cfd_postprocess(&output, &fit, {lowest, OVERLAP}, faults, 32);
 	if (count < 0)
 		return false;
-	for (int32_t i = 0; i < count; i++)
+	for (int32_t i = 0; i < count; i++) {
+		if (faults[i].score < LOWEST[faults[i].class_id])
+			continue;
+		reported++;
 		printf("%s fault %s %d%% at %d,%d size %dx%d\n", name, LABELS[faults[i].class_id],
 		       static_cast<int>(faults[i].score * 100.0f + 0.5f), faults[i].left, faults[i].top,
 		       faults[i].right - faults[i].left, faults[i].bottom - faults[i].top);
-	printf("%s faults %ld\n", name, static_cast<long>(count));
+	}
+	printf("%s faults %ld\n", name, static_cast<long>(reported));
 	return true;
 }
 

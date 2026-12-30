@@ -14,7 +14,7 @@ import numpy as np
 from scipy import ndimage
 
 BOARDS = ("pcb1", "pcb2", "pcb3")
-CLASSES = ("bent", "melt", "scratch", "missing")     # mask values 1 to 4
+CLASSES = ("bent", "melt", "scratch", "missing", "crack")     # VisA has the first four, as mask values 1 to 4
 FRAME_WIDTH = 640
 WIDTH, HEIGHT = 320, 240
 PAD = 114

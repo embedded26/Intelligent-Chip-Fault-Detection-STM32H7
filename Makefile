@@ -46,7 +46,7 @@ $(BUILD)/libcfd.so: $(SOURCES) $(HEADERS) | $(BUILD)
 test: $(BUILD)/test_cfd $(BUILD)/libcfd.so
 	$(BUILD)/test_cfd
 	$(PYTHON) tests/test_reference.py $(BUILD)/libcfd.so
-	$(PYTHON) -m unittest discover -s tests -p 'test_dataset.py'
+	$(PYTHON) -m unittest discover -s tests -p 'test_[cd]*.py'
 
 $(BUILD)/test_m7.elf: tests/test_cfd.c tests/target/startup.c $(BUILD)/libcfd.a tests/target/an500.ld
 	$(CROSS)gcc $(TARGET) -nostartfiles -T tests/target/an500.ld --specs=rdimon.specs \

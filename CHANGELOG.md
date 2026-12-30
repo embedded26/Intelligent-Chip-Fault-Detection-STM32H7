@@ -3,8 +3,9 @@
 ## Unreleased
 
 ### Added
-- A network that finds bent pins, melted spots, scratches and missing parts on circuit boards, trained on the public
-  dataset VisA, with its measured accuracy, limits and the complete training code.
+- A network that finds missing and bent pins, scratches, cracks and molten spots. It is trained on real faults on circuit
+  boards (VisA) and on generated faults on photographs of chips (Open Images), with its measured accuracy, limits and the
+  complete training code.
 - A program for the STM32H747 that goes from an RGB565 picture to the list of faults with the memory inside the chip.
 - `make test-network` runs it on an emulated STM32H747I-DISCO. All bytes must match the PC, and a damaged network file
   must be refused.

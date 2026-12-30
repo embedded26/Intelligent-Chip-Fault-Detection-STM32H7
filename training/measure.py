@@ -58,7 +58,8 @@ def board_auc(found, wanted):
 def summary(found, wanted):
     result = {f"ap{int(100 * least)}": [average_precision(found, wanted, k, least) for k in range(len(CLASSES))]
               for least in (0.3, 0.5)}
-    result["map30"], result["map50"] = np.mean(result["ap30"]), np.mean(result["ap50"])
+    # A kind of fault that these pictures do not have does not count
+    result["map30"], result["map50"] = np.nanmean(result["ap30"]), np.nanmean(result["ap50"])
     result["auc"] = board_auc(found, wanted)
     return result
 

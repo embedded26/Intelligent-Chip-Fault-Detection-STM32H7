@@ -11,6 +11,6 @@
 	.incbin "\path"
 	.endm
 
-	file network_file, "model/visa_pcb.tflite"
+	file network_file, "model/faults.tflite"
 	file frame_faulty, "model/frame_faulty.bin"
 	file frame_good, "model/frame_good.bin"
