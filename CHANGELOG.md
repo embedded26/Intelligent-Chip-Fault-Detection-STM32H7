@@ -10,6 +10,7 @@
 ### Fixed
 - A kind of fault below its own limit, or switched off, could hide another fault in the same place that was above
   its limit. On the 1,392 pictures of the chip test this changes one result and none of the accuracy figures.
+- The scripts run in a clone on Windows. Git changed their line endings.
 
 ## 3.0.0 - 2026-12-30
 
