@@ -23,7 +23,7 @@ static int failures, checks;
 static const cfd_quant_t unit = {1.0f, 0};
 static const cfd_quant_t image_quant = {1.0f / 255.0f, -128};
 static const cfd_quant_t score_quant = {1.0f / 256.0f, -128};
-static const cfd_limits_t limits = {0.5f, 0.45f};
+static const cfd_limits_t limits = {0.5f, 0.45f, NULL};
 
 static int8_t boxes[4 * ANCHORS], scores[CFD_CLASS_COUNT * ANCHORS];
 static uint16_t frame[128 * 128];
@@ -148,6 +148,62 @@ static void test_postprocess(void)
 	CHECK(faults[0].class_id == (ANCHORS - 1u) % CFD_CLASS_COUNT && faults[0].score > 0.9f);
 }
 
+static void test_contrast(void)
+{
+	size_t i;
+
+	/* One brightness, whatever it is, and dark noise */
+	for (i = 0; i < 128 * 128; i++)
+		frame[i] = 0;
+	CHECK(cfd_frame_contrast(frame, 128, 128, 128) == 0);
+	for (i = 0; i < 128 * 128; i++)
+		frame[i] = 0xffff;
+	CHECK(cfd_frame_contrast(frame, 128, 128, 128) == 0);
+	for (i = 0; i < 128 * 128; i++)
+		frame[i] = next_random() % 2u ? 0x0020 : 0;
+	CHECK(cfd_frame_contrast(frame, 128, 128, 128) < CFD_LOWEST_CONTRAST);
+
+	/* Four broken pixels in a hundred are not content, ten are. */
+	for (i = 0; i < 128 * 128; i++)
+		frame[i] = i % 100 < 4 ? 0xffff : 0;
+	CHECK(cfd_frame_contrast(frame, 128, 128, 128) == 0);
+	for (i = 0; i < 128 * 128; i++)
+		frame[i] = i % 100 < 10 ? 0xffff : 0;
+	CHECK(cfd_frame_contrast(frame, 128, 128, 128) == 255);
+
+	/* The pixels between the frame lines must not be used. */
+	for (i = 0; i < 128 * 64; i++)
+		frame[i] = i % 128 < 100 ? 0 : 0xffff;
+	CHECK(cfd_frame_contrast(frame, 128, 100, 64) == 0);
+	CHECK(cfd_frame_contrast(frame, 1, 1, 1) == 0);
+
+	CHECK(cfd_frame_contrast(NULL, 1, 1, 1) == CFD_ERR_ARGUMENT);
+	CHECK(cfd_frame_contrast(frame, 1, 0, 1) == CFD_ERR_ARGUMENT);
+	CHECK(cfd_frame_contrast(frame, 9, 10, 1) == CFD_ERR_ARGUMENT);
+	CHECK(cfd_frame_contrast(frame, 5000, 4097, 1) == CFD_ERR_ARGUMENT);
+}
+
+static void test_limits_per_class(void)
+{
+	/* Bent pins count from 80 %, cracks from 40 %, and scratches never. */
+	static const float lowest[CFD_CLASS_COUNT] = {0.5f, 0.8f, 2.0f, 0.4f, 0.5f};
+	static const float negative[CFD_CLASS_COUNT] = {0.5f, 0.5f, -0.1f, 0.5f, 0.5f};
+	const cfd_limits_t each = {0.0f, 0.45f, lowest}, wrong = {0.5f, 0.45f, negative};
+	cfd_network_output_t output = clear_output();
+	cfd_letterbox_t box;
+	cfd_fault_t faults[8];
+
+	CHECK(cfd_letterbox_init(&box, 128, 128, SIDE, SIDE) == CFD_OK);
+	/* One cell sees a crack and, more strongly, something that must not be reported. */
+	put(3, CFD_SCRATCH, 95, 32, 32, 16, 8);
+	put(3, CFD_BENT_PIN, 70, 32, 32, 16, 8);
+	put(3, CFD_CRACK, 45, 32, 32, 16, 8);
+	put(4, CFD_CRACK, 39, 10, 10, 8, 8);
+	CHECK(cfd_postprocess(&output, &box, each, faults, 8) == 1);
+	CHECK(faults[0].class_id == CFD_CRACK && faults[0].score > 0.4f && faults[0].score < 0.5f);
+	CHECK(cfd_postprocess(&output, &box, wrong, faults, 8) == CFD_ERR_ARGUMENT);
+}
+
 static void test_arguments(void)
 {
 	cfd_network_output_t output = clear_output(), bad;
@@ -158,8 +214,8 @@ static void test_arguments(void)
 	CHECK(cfd_postprocess(NULL, &box, limits, faults, 1) == CFD_ERR_ARGUMENT);
 	CHECK(cfd_postprocess(&output, NULL, limits, faults, 1) == CFD_ERR_ARGUMENT);
 	CHECK(cfd_postprocess(&output, &box, limits, faults, 0) == CFD_ERR_ARGUMENT);
-	CHECK(cfd_postprocess(&output, &box, (cfd_limits_t){1.1f, 0.5f}, faults, 1) == CFD_ERR_ARGUMENT);
-	CHECK(cfd_postprocess(&output, &box, (cfd_limits_t){0.5f, -0.1f}, faults, 1) == CFD_ERR_ARGUMENT);
+	CHECK(cfd_postprocess(&output, &box, (cfd_limits_t){1.1f, 0.5f, NULL}, faults, 1) == CFD_ERR_ARGUMENT);
+	CHECK(cfd_postprocess(&output, &box, (cfd_limits_t){0.5f, -0.1f, NULL}, faults, 1) == CFD_ERR_ARGUMENT);
 	bad = output;
 	bad.classes = 256;
 	CHECK(cfd_postprocess(&bad, &box, limits, faults, 1) == CFD_ERR_ARGUMENT);
@@ -221,6 +277,8 @@ int main(void)
 	test_letterbox();
 	test_preprocess();
 	test_postprocess();
+	test_contrast();
+	test_limits_per_class();
 	test_arguments();
 	test_random_output();
 	test_report();

@@ -18,11 +18,29 @@ The network in `model/` has 1200 cells, 40 × 30 with 8 pixels each, and 4 class
 of this form. For a YOLO network, cut the graph before the last concatenation and export both parts. A square input of
 side `s` gives `(s/8)² + (s/16)² + (s/32)²` cells.
 
+## A limit for each class
+
+`class_confidence` in `cfd_limits_t` gives every class its own lowest score, and a limit above 1 switches a class off.
+Each cell reports the best class among those that reach their limit. Do not take one low limit for all and sort the
+result out afterwards: a class that is switched off would then hide a real fault in the same cell.
+
+## Light
+
+The network finds no fault in a picture that shows nothing, so a covered lens looks like a good chip.
+`cfd_frame_contrast()` detects that. It does not detect light that is merely poor. 58 pictures with a generated fault,
+made darker, show the effect:
+
+| Brightness | 100 % | 50 % | 20 % | 10 % |
+|---|---|---|---|---|
+| Faulty chips reported | 20 | 11 | 2 | 0 |
+
+So keep the light constant, and check the station with a known faulty chip at the start of every shift.
+
 ## Limits of the library
 
 - 1 to 255 classes, frames and inputs up to 4096 pixels per side.
 - The best 128 boxes above the confidence limit take part in the overlap check. When there are more, the weakest are dropped.
-- `cfd_postprocess()` needs about 4 KB of stack. Nothing uses the heap.
+- `cfd_postprocess()` needs about 5 KB of stack. Nothing uses the heap.
 
 ## Memory on the chip
 

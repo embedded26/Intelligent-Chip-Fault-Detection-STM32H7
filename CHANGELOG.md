@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `cfd_frame_contrast()` tells a picture without content from a good chip. With a covered lens or no light the
+  network found no fault, and the program reported a good chip. It now stops with a message.
+- `class_confidence` in `cfd_limits_t`: a lowest score for each class.
+
+### Fixed
+- A kind of fault below its own limit, or switched off, could hide another fault in the same place that was above
+  its limit. On the 1,392 pictures of the chip test this changes one result and none of the accuracy figures.
+
 ## 3.0.0 - 2026-12-30
 
 ### Added

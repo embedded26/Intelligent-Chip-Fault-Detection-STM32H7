@@ -75,10 +75,12 @@ cfd_letterbox_t box;
 cfd_fault_t faults[16];
 char line[64];
 
+if (cfd_frame_contrast(frame, 640, 640, 480) < CFD_LOWEST_CONTRAST)
+	return; /* covered lens or no light: not a good chip, but no picture */
 cfd_letterbox_init(&box, 640, 480, 256, 256);
 cfd_preprocess_rgb565(frame, 640, &box, input_quant, input, sizeof(input));
 /* run the network here */
-int32_t count = cfd_postprocess(&output, &box, (cfd_limits_t){0.5f, 0.45f}, faults, 16);
+int32_t count = cfd_postprocess(&output, &box, (cfd_limits_t){0.5f, 0.45f, NULL}, faults, 16);
 for (int32_t i = 0; i < count; i++) {
 	cfd_format_fault(&faults[i], line, sizeof(line)); /* crack 87% at 120,64 size 32x18 */
 }

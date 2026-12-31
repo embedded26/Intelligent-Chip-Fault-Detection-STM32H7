@@ -93,6 +93,30 @@ static void unpack(uint16_t pixel, uint32_t rgb[3])
 	rgb[2] = (b << 3) | (b >> 2);
 }
 
+int32_t cfd_frame_contrast(const uint16_t *frame, size_t stride, uint32_t width, uint32_t height)
+{
+	uint32_t count[256] = {0};
+	uint32_t x, y, rgb[3], share, below = 0, above = 0;
+	int32_t dark = 0, light = 255;
+
+	if (frame == NULL || width == 0u || height == 0u || width > MAX_SIDE || height > MAX_SIDE || stride < width)
+		return CFD_ERR_ARGUMENT;
+
+	for (y = 0; y < height; y++)
+		for (x = 0; x < width; x++) {
+			unpack(frame[(size_t)y * stride + x], rgb);
+			count[(77u * rgb[0] + 150u * rgb[1] + 29u * rgb[2]) >> 8]++;
+		}
+
+	/* The outer 5 % on both sides do not count, so that a few broken pixels are not content. */
+	share = width * height / 20u;
+	while ((below += count[dark]) <= share)
+		dark++;
+	while ((above += count[light]) <= share)
+		light--;
+	return light > dark ? light - dark : 0;
+}
+
 cfd_status_t cfd_preprocess_rgb565(const uint16_t *frame, size_t stride, const cfd_letterbox_t *box,
 				   cfd_quant_t quant, int8_t *input, size_t input_size)
 {
