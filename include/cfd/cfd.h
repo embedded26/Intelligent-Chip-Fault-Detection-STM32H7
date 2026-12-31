@@ -71,6 +71,12 @@ typedef struct {
 typedef struct {
 	float confidence; /* lowest score that counts, 0..1 */
 	float overlap;    /* boxes of one class that overlap more are merged, 0..1 */
+	/*
+	 * One lowest score per class, used instead of 'confidence', or NULL. A limit above 1 switches the
+	 * class off. Do not apply such limits to the result instead: a cell reports one class, so a class
+	 * that stays below its own limit would hide a fault that is above its own.
+	 */
+	const float *class_confidence;
 } cfd_limits_t;
 
 typedef struct {
@@ -79,6 +85,19 @@ typedef struct {
 	float score;
 	uint8_t class_id;
 } cfd_fault_t;
+
+/*
+ * Difference between the light and the dark parts of a frame, 0 to 255. Returns
+ * a negative cfd_status_t for a wrong argument.
+ *
+ * Call it before the network. A covered lens, a dead sensor or a light that is
+ * off gives a frame without content, and the network finds no fault in it. A
+ * chip that nobody saw would pass as good.
+ */
+int32_t cfd_frame_contrast(const uint16_t *frame, size_t stride, uint32_t width, uint32_t height);
+
+/* Below this, a frame shows nothing. */
+#define CFD_LOWEST_CONTRAST 5
 
 /* Fits the frame into the network input and keeps its proportions. */
 cfd_status_t cfd_letterbox_init(cfd_letterbox_t *box, uint32_t frame_width, uint32_t frame_height,

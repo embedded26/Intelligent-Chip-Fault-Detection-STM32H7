@@ -60,8 +60,6 @@ bool inspect(tflite::MicroInterpreter &network, const char *name, const uint8_t 
 	const TfLiteTensor *boxes = network.output(0), *scores = network.output(1);
 	cfd_letterbox_t fit;
 	cfd_fault_t faults[32];
-	float lowest = 1.0f;
-	int32_t reported = 0;
 
 	/* Scores end at 1, so their step is the smaller one. */
 	if (scores->params.scale > boxes->params.scale) {
@@ -69,6 +67,11 @@ bool inspect(tflite::MicroInterpreter &network, const char *name, const uint8_t 
 		boxes = network.output(1);
 	}
 
+	/* Nothing to see is not the same as no fault. */
+	if (cfd_frame_contrast(frame + 2, width, width, height) < CFD_LOWEST_CONTRAST) {
+		printf("%s shows nothing, check the lens and the light\n", name);
+		return false;
+	}
 	if (cfd_letterbox_init(&fit, width, height, static_cast<uint32_t>(input->dims->data[2]),
 			       static_cast<uint32_t>(input->dims->data[1])) != CFD_OK)
 		return false;
@@ -89,20 +92,14 @@ bool inspect(tflite::MicroInterpreter &network, const char *name, const uint8_t 
 	const cfd_network_output_t output = {boxes->data.int8, scores->data.int8,
 					     static_cast<uint32_t>(scores->dims->data[2]), CLASSES,
 					     quant_of(boxes), quant_of(scores)};
-	for (const float limit : LOWEST)
-		lowest = limit < lowest ? limit : lowest;
-	const int32_t count = cfd_postprocess(&output, &fit, {lowest, OVERLAP}, faults, 32);
+	const int32_t count = cfd_postprocess(&output, &fit, {0.0f, OVERLAP, LOWEST}, faults, 32);
 	if (count < 0)
 		return false;
-	for (int32_t i = 0; i < count; i++) {
-		if (faults[i].score < LOWEST[faults[i].class_id])
-			continue;
-		reported++;
+	for (int32_t i = 0; i < count; i++)
 		printf("%s fault %s %d%% at %d,%d size %dx%d\n", name, LABELS[faults[i].class_id],
 		       static_cast<int>(faults[i].score * 100.0f + 0.5f), faults[i].left, faults[i].top,
 		       faults[i].right - faults[i].left, faults[i].bottom - faults[i].top);
-	}
-	printf("%s faults %ld\n", name, static_cast<long>(reported));
+	printf("%s faults %ld\n", name, static_cast<long>(count));
 	return true;
 }
 

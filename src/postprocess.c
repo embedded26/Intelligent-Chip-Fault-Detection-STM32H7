@@ -86,34 +86,42 @@ int32_t cfd_postprocess(const cfd_network_output_t *output, const cfd_letterbox_
 {
 	candidate_t list[CFD_MAX_CANDIDATES];
 	uint32_t count = 0, kept = 0, anchor, i, j;
-	int32_t lowest, written = 0;
+	int32_t written = 0;
+	int16_t lowest[255];
 
 	if (output == NULL || box == NULL || faults == NULL || output->boxes == NULL ||
 	    output->scores == NULL || output->anchors == 0u || output->classes == 0u ||
 	    output->classes > 255u || max_faults == 0u || box->scaled_width == 0u ||
 	    box->scaled_height == 0u || !quant_is_valid(output->box_quant) ||
 	    !quant_is_valid(output->score_quant) ||
-	    !(limits.confidence >= 0.0f && limits.confidence <= 1.0f) ||
+	    (limits.class_confidence == NULL && !(limits.confidence >= 0.0f && limits.confidence <= 1.0f)) ||
 	    !(limits.overlap >= 0.0f && limits.overlap <= 1.0f))
 		return CFD_ERR_ARGUMENT;
 
-	lowest = lowest_score(limits.confidence, output->score_quant);
+	for (i = 0; i < output->classes; i++) {
+		float wanted = limits.class_confidence != NULL ? limits.class_confidence[i] : limits.confidence;
+
+		if (!(wanted >= 0.0f)) /* also not a number */
+			return CFD_ERR_ARGUMENT;
+		lowest[i] = (int16_t)lowest_score(wanted, output->score_quant);
+	}
 
 	for (anchor = 0; anchor < output->anchors; anchor++) {
 		const int8_t *score = output->scores + anchor;
 		const int8_t *part = output->boxes + anchor;
-		candidate_t next = {.anchor = anchor, .score = *score};
+		candidate_t next = {.anchor = anchor};
+		int found = 0;
 		float centre_x, centre_y, width, height;
 		uint32_t class_id;
 
-		for (class_id = 1; class_id < output->classes; class_id++) {
-			score += output->anchors;
-			if (*score > next.score) {
+		/* The best class among those that reach their limit */
+		for (class_id = 0; class_id < output->classes; class_id++, score += output->anchors)
+			if (*score >= lowest[class_id] && (!found || *score > next.score)) {
 				next.score = *score;
 				next.class_id = (uint8_t)class_id;
+				found = 1;
 			}
-		}
-		if (next.score < lowest)
+		if (!found)
 			continue;
 
 		centre_x = real_value(part[0], output->box_quant);

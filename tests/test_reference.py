@@ -33,7 +33,8 @@ class Output(ctypes.Structure):
 
 
 class Limits(ctypes.Structure):
-    _fields_ = [("confidence", ctypes.c_float), ("overlap", ctypes.c_float)]
+    _fields_ = [("confidence", ctypes.c_float), ("overlap", ctypes.c_float),
+                ("class_confidence", ctypes.POINTER(ctypes.c_float))]
 
 
 class Fault(ctypes.Structure):
@@ -107,10 +108,13 @@ def reference_faults(boxes, scores, anchors, box_quant, score_quant, size, side,
     found = []
     for anchor in range(anchors):
         column = [scores[c * anchors + anchor] for c in range(CLASSES)]
-        best = max(range(CLASSES), key=lambda c: (column[c], -c))
+        reached = [c for c in range(CLASSES) if (column[c] - score_quant[1]) * score_quant[0] >= limits[0][c]]
+        if not reached:
+            continue
+        best = max(reached, key=lambda c: (column[c], -c))
         score = (column[best] - score_quant[1]) * score_quant[0]
         x, y, w, h = ((boxes[p * anchors + anchor] - box_quant[1]) * box_quant[0] for p in range(4))
-        if score >= limits[0] and w > 0 and h > 0:
+        if w > 0 and h > 0:
             found.append((-score, anchor, best, (x - w / 2, y - h / 2, x + w / 2, y + h / 2)))
     found.sort()
     kept = []
@@ -146,14 +150,17 @@ def check_postprocess(library, rng):
     # Powers of two, so that both sides calculate without rounding.
     box_quant = (side[0] / 256 if side[0] != 320 else 1.25, rng.choice((-128, -100, 0)))
     score_quant = (1 / 256, -128)
-    limits = (rng.choice((0.25, 0.5, 0.75)), 0.4501)
+    same = rng.random() < 0.5       # one limit for all classes, or one for each. No score reaches 2
+    lowest = [rng.choice((0.25, 0.5, 0.75))] * CLASSES if same else [rng.choice((0.25, 0.5, 0.75, 2.0)) for _ in range(CLASSES)]
+    limits = (lowest, 0.4501)
+    given = Limits(lowest[0], limits[1], None) if same else Limits(0, limits[1], (ctypes.c_float * CLASSES)(*lowest))
 
     box = Letterbox()
     assert library.cfd_letterbox_init(ctypes.byref(box), *size, *side) == 0
     output = Output(bytes(v & 255 for v in boxes), bytes(v & 255 for v in scores),
                     anchors, CLASSES, Quant(*box_quant), Quant(*score_quant))
     faults = (Fault * MAX_CANDIDATES)()
-    count = library.cfd_postprocess(ctypes.byref(output), ctypes.byref(box), Limits(*limits),
+    count = library.cfd_postprocess(ctypes.byref(output), ctypes.byref(box), given,
                                     faults, MAX_CANDIDATES)
     assert count >= 0
 
