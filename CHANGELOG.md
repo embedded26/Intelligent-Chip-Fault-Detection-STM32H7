@@ -12,6 +12,10 @@
   its limit. On the 1,392 pictures of the chip test this changes one result and none of the accuracy figures.
 - The scripts run in a clone on Windows. Git changed their line endings.
 
+### Security
+- The [OpenSSF Scorecard](https://scorecard.dev) rates the protection of this repository every week, and the README shows the result.
+- Release files come with their signed build record. `gh attestation verify FILE --bundle Intelligent-Chip-Fault-Detection-STM32H7.intoto.jsonl --repo embedded26/Intelligent-Chip-Fault-Detection-STM32H7` checks a file without asking GitHub for the record.
+
 ## 3.0.0 - 2026-12-30
 
 ### Added
