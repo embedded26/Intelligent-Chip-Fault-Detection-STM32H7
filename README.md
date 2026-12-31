@@ -1,6 +1,7 @@
 # Intelligent Chip Fault Detection on STM32H7
 
 [![CI](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml/badge.svg)](https://github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7/badge)](https://scorecard.dev/viewer/?uri=github.com/embedded26/Intelligent-Chip-Fault-Detection-STM32H7)
 
 Finds faults on chips and circuit boards, such as missing or bent pins, scratches and cracks, with a small neural network that runs entirely inside the **STM32H747** of an STM32H747I-DISCO board.
 
